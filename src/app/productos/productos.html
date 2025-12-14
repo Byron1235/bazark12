@@ -1,0 +1,191 @@
+<div class="hojas">
+    <img *ngFor="let h of hojas" src="assets/hojas.PNG" class="hoja" [style.left.%]="h.left" [style.width.px]="h.size"
+        [style.opacity]="h.opacidad" [style.animationDuration.s]="h.duracion" [style.animationDelay.s]="h.retraso"
+        [style.top.%]="h.offsetY">
+</div>
+<div class="hojas">
+    <img *ngFor="let h of hojas" src="assets/santa.svg" class="hoja" [style.right.%]="h.left" [style.width.px]="h.size"
+        [style.opacity]="h.opacidad" [style.animationDuration.s]="h.duracion" [style.animationDelay.s]="h.retraso"
+        [style.top.%]="h.offsetY">
+</div>
+
+<div class="contenedor">
+
+    <div class="form-flex">
+
+        <!-- LOGO IZQUIERDA -->
+        <div class="form-col logo-col">
+            <img src="assets/images/k12logo.png" class="logo" alt="k12logo" />
+            <p class="letrassimpleinicio">Bienvenido al panel de Bazar K-12</p>
+        </div>
+
+        <!-- FORMULARIO DERECHA -->
+        <form #f="ngForm" class="formulario form-col" (ngSubmit)="agregar()">
+            <h2 class="titulo">Agregar producto</h2>
+
+            <p class="letrassimple">Ingrese nombre del producto:</p>
+            <input placeholder="Nombre articulo" [(ngModel)]="nuevo.articulo" name="articulo" type="text" required>
+
+            <p class="letrassimple">Ingrese precio de compra del producto:</p>
+            <input placeholder="Precio compra" type="number" [(ngModel)]="nuevo.compra" name="compra" required>
+
+            <p class="letrassimple">Ingrese precio de venta del producto:</p>
+            <input placeholder="Precio venta" type="number" [(ngModel)]="nuevo.venta" name="venta" required>
+
+            <p class="letrassimple">Ingrese la categoría del producto:</p>
+            <div class="categoria-wrapper">
+                <input class="input-categoria" placeholder="Categoría" [(ngModel)]="nuevo.categoria" name="categoria"
+                    autocomplete="off" required type="text" (input)="filtrarCategoriasInput()">
+                <ul class="categoria-lista" *ngIf="categoriasFiltradas.length > 0">
+                    <li *ngFor="let c of categoriasFiltradas" (click)="nuevo.categoria = c; categoriasFiltradas = []">
+                        {{ c }}
+                    </li>
+                </ul>
+            </div>
+
+            <div class="checkbox-wrapper-10">
+                <p class="letrassimple">Disponibilidad:</p>
+                <input class="tgl tgl-flip" id="cb5" type="checkbox" [(ngModel)]="nuevo.disponibilidad" name="disponibilidad"/>
+                <label class="tgl-btn" data-tg-off="Nope" data-tg-on="Claro!" for="cb5"></label>
+            </div>
+
+            <button class="btn-agregar" type="submit" [disabled]="saving || f.invalid">
+                {{ saving ? 'Guardando…' : 'Agregar' }}
+            </button>
+        </form>
+
+    </div>
+
+
+    <div class="fondonegro">
+
+
+        <div class="productlogo">
+            <img src="assets/images/product.png" class="contenedor" alt="products">
+        </div>
+
+        <!-- BUSCADOR Y CATEGORÍAS -->
+        <div class="busqueda-box">
+            <input type="text" placeholder="Buscar producto..." [(ngModel)]="buscar" (input)="filtrar()">
+
+            <select class="select-categoria" [(ngModel)]="categoriaSeleccionada" (change)="filtrar()">
+                <option value="">Todas las categorías</option>
+                <option *ngFor="let c of categorias">{{ c }}</option>
+            </select>
+        </div>
+
+        <!-- TABLA (SOLO SE MUESTRA SI HAY BÚSQUEDA) -->
+        <div class="tabla-container glass" *ngIf="filtrados.length > 0">
+            <table>
+                <tr>
+                    <th>ID</th>
+                    <th>Categoría</th>
+                    <th>Articulo</th>
+                    <th>Compra</th>
+                    <th>Ganancia</th> <!-- NUEVO -->
+                    <th>Venta</th>
+                    <th>Disponibilidad</th>
+                    <th></th>
+                </tr>
+                <tr *ngFor="let p of paginaActualProductos">
+
+                    <!-- ID -->
+                    <td>{{ p.id }}</td>
+                    <td>{{ p.categoria }}</td>
+
+
+
+                    <!-- Articulo -->
+                    <td>
+                        <ng-container *ngIf="editandoId !== p.id; else editArticulo">
+                            {{ p.articulo }}
+                        </ng-container>
+
+                        <ng-template #editArticulo>
+                            <input type="text" [(ngModel)]="productoEditando.articulo">
+                        </ng-template>
+                    </td>
+                    <!-- Candado -->
+                    <td class="candado-td">
+                        <span *ngIf="p._mostrarCompra; else oculto">
+                            ${{ p.compra }}
+                        </span>
+                        <ng-template #oculto>
+                            <span class="oculto">••••</span>
+                        </ng-template>
+                        <img class="candado" src="assets/lock.svg" [class.abierto]="p._mostrarCompra"
+                            (click)="p._mostrarCompra = !p._mostrarCompra">
+                    </td>
+                    <!-- GANANCIA (venta - compra) -->
+                    <td class="candado-td">
+                        <span *ngIf="p._mostrarGanancia; else gananciaOculta">
+                            ${{ ganancia(p) }}
+                        </span>
+                        <ng-template #gananciaOculta>
+                            <span class="oculto">••••</span>
+                        </ng-template>
+                        <img class="candado" src="assets/lock.svg" [class.abierto]="p._mostrarGanancia"
+                            (click)="p._mostrarGanancia = !p._mostrarGanancia">
+                    </td>
+
+                    <!-- Venta -->
+                    <td>
+                        <ng-container *ngIf="editandoId !== p.id; else editVenta">
+                            ${{ p.venta }}
+                        </ng-container>
+
+                        <ng-template #editVenta>
+                            <input type="number" [(ngModel)]="productoEditando.venta">
+                        </ng-template>
+                    </td>
+
+                    <!-- Disponibilidad -->
+                    <td>
+                        <ng-container *ngIf="editandoId !== p.id; else editDispo">
+                            <span class="estado" [class.ok]="p.disponibilidad == 1" [class.bad]="p.disponibilidad == 0">
+                                {{ p.disponibilidad == 1 ? 'Disponible' : 'No disponible' }}
+                            </span>
+                        </ng-container>
+
+                        <ng-template #editDispo>
+                            <select [(ngModel)]="productoEditando.disponibilidad">
+                                <option [value]="1">Disponible</option>
+                                <option [value]="0">No disponible</option>
+                            </select>
+                        </ng-template>
+                    </td>
+
+                    <td>
+                        <!-- Si NO está editando -->
+                        <button *ngIf="editandoId !== p.id" class="btn-agregar" (click)="editar(p)">
+                            ✏
+                        </button>
+
+                        <!-- Si SÍ está editando -->
+                        <div *ngIf="editandoId === p.id" style="display: flex; gap: 6px;">
+                            <button class="btn-confirmar" (click)="actualizar()">✔</button>
+                            <button class="btn-cancelar" (click)="cancelarEdicion()">✖</button>
+                        </div>
+                    </td>
+                </tr>
+
+
+            </table>
+        </div>
+
+        <!-- PAGINACIÓN SOLO SI HAY RESULTADOS -->
+        <div class="paginacion" *ngIf="paginaActualProductos.length > 0">
+            <button class="hoverbuttonpaginacion" (click)="paginaAnterior()" [disabled]="pagina === 1">Anterior</button>
+            <span class="letraspaginacion">Página {{ pagina }} de {{ totalPaginas }}</span>
+            <button class="hoverbuttonpaginacion" (click)="paginaSiguiente()"
+                [disabled]="pagina === totalPaginas">Siguiente</button>
+            <input class="busquedanumber" type="number" [(ngModel)]="pagina" [min]="1" [max]="totalPaginas"
+                (change)="irAPagina()">
+
+            <button class="hoverbuttonpaginacion" (click)="irAPagina()">Ir</button>
+
+        </div>
+
+    </div>
+
+</div>

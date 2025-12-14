@@ -1,0 +1,288 @@
+<div class="hojas">
+    <img *ngFor="let h of hojas" src="assets/hojas.png" class="hoja" [style.left.%]="h.left" [style.width.px]="h.size"
+        [style.opacity]="h.opacidad" [style.animationDuration.s]="h.duracion" [style.animationDelay.s]="h.retraso"
+        [style.top.%]="h.offsetY">
+    <img *ngFor="let h of hojas" src="assets/santa.svg" class="hoja" [style.left.%]="h.left" [style.width.px]="h.size"
+        [style.opacity]="h.opacidad" [style.animationDuration.s]="h.duracion" [style.animationDelay.s]="h.retraso"
+        [style.top.%]="h.offsetY">
+</div>
+<div class="contenedor">
+    <img src="assets/images/k12logo.png" style="width: 50%; height: 50%;" alt="k12logo">
+    <h2 class="titulo">Inventario</h2>
+    <!-- Buscador centrado -->
+    <div class="buscador">
+        <input type="text" placeholder="Buscar producto..." [(ngModel)]="buscar" (input)="filtrar()">
+    </div>
+    <!-- Formulario agregar -->
+    <div class="formulario">
+        <input placeholder="Nombre" [(ngModel)]="nuevo.articulo">
+        <input placeholder="Precio compra" type="number" [(ngModel)]="nuevo.compra">
+        <input placeholder="Precio venta" type="number" [(ngModel)]="nuevo.venta">
+        <label>
+            Disponible:
+            <input type="checkbox" [(ngModel)]="nuevo.disponibilidad">
+        </label>
+        <input placeholder="Categoria" [(ngModel)]="nuevo.categoria">
+        <button class="btn-agregar" (click)="agregar()">Agregar</button>
+    </div>
+    <div class="tabla-container glass">
+        <table>
+            <tr>
+                <th>ID</th>
+                <th>Articulo</th>
+                <th>Compra</th>
+                <th>Ganancia</th> <!-- NUEVO -->
+                <th>Venta</th>
+                <th>Disponibilidad</th>
+                <th></th>
+            </tr>
+            <!-- PAGINACIÓN: Solo 20 por página -->
+            <tr *ngFor="let p of paginaActualProductos">
+                <td>{{ p.id }}</td>
+                <td>{{ p.articulo }}</td>
+                <!-- Candado -->
+                <td class="candado-td">
+                    <span *ngIf="p._mostrarCompra; else oculto">
+                        ${{ p.compra }}
+                    </span>
+                    <ng-template #oculto>
+                        <span class="oculto">••••</span>
+                    </ng-template>
+                    <img class="candado" src="assets/lock.svg" [class.abierto]="p._mostrarCompra"
+                        (click)="p._mostrarCompra = !p._mostrarCompra">
+                </td>
+                <!-- GANANCIA (venta - compra) -->
+                <td class="candado-td">
+                    <span *ngIf="p._mostrarGanancia; else gananciaOculta">
+                        ${{ ganancia(p) }}
+                    </span>
+                    <ng-template #gananciaOculta>
+                        <span class="oculto">••••</span>
+                    </ng-template>
+                    <img class="candado" src="assets/lock.svg" [class.abierto]="p._mostrarGanancia"
+                        (click)="p._mostrarGanancia = !p._mostrarGanancia">
+                </td>
+                <td>${{ p.venta }}</td>
+                <td>
+                    <span class="estado" [class.ok]="p.disponibilidad == 1" [class.bad]="p.disponibilidad == 0"
+                        (click)="cambiarDisponibilidad(p)">
+                        {{ p.disponibilidad == 1 ? 'Disponible' : 'No disponible' }}
+                    </span>
+                </td>
+                <td>
+                    <button class="btn-agregar" (click)="editar(p)">✏</button>
+                </td>
+                <td>
+                    <button class="btn-agregar" (click)="actualizar()">✔</button>
+                </td>
+                <!--<td><button class="btn-eliminar" (click)="eliminar(p.id)"></button></td>-->
+            </tr>
+        </table>
+    </div>
+    <!-- Controles de página -->
+    <div class="paginacion">
+        <button (click)="paginaAnterior()" [disabled]="pagina === 1">Anterior</button>
+        <span>Página {{ pagina }} de {{ totalPaginas }}</span>
+        <button (click)="paginaSiguiente()" [disabled]="pagina === totalPaginas">Siguiente</button>
+    </div>
+</div>
+
+import { Component, OnInit } from '@angular/core';
+import { Productos } from '../service/productos';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+
+@Component({
+  selector: 'app-productos',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './productos.html',
+  styleUrls: ['./productos.css']
+})
+export class ProductosComponent implements OnInit {
+
+  // =========================
+  // DATOS Y MODELOS
+  // =========================
+  productos: any[] = [];
+  filtrados: any[] = [];
+  paginaActualProductos: any[] = [];
+
+  buscar: string = "";
+  categoriaSeleccionada: string = "";
+  categorias: string[] = [];
+
+  nuevo: any = this.resetProducto();
+
+  hojas: any[] = [];
+
+  // PAGINACIÓN
+  pagina: number = 1;
+  porPagina: number = 20;
+  totalPaginas: number = 1;
+
+  constructor(private ps: Productos) { }
+
+  ngOnInit() {
+    this.cargarProductos();
+    this.generarHojas();
+  }
+
+  // =========================
+  // PRODUCTO BASE
+  // =========================
+  resetProducto() {
+    return {
+      id: null,
+      articulo: '',
+      compra: 0,
+      venta: 0,
+      disponibilidad: 0,
+      categoria: ''
+    };
+  }
+
+  // =========================
+  // CARGA DE PRODUCTOS
+  // =========================
+  cargarProductos() {
+    this.ps.getAll().then((rows: any[]) => {
+
+      // Flags visuales
+      rows.forEach(r => {
+        r._mostrarCompra = false;
+        r._mostrarGanancia = false;
+      });
+
+      this.productos = rows;
+      this.filtrados = rows;
+
+      this.extraerCategorias();
+      this.actualizarPaginacion();
+    });
+  }
+
+  extraerCategorias() {
+    this.categorias = [...new Set(this.productos.map(p => p.categoria).filter(Boolean))];
+  }
+
+  // =========================
+  // AGREGAR
+  // =========================
+  agregar() {
+    this.nuevo.disponibilidad = this.nuevo.disponibilidad ? 1 : 0;
+
+    this.ps.create(this.nuevo).then(() => {
+      this.nuevo = this.resetProducto();
+      this.cargarProductos();
+    });
+  }
+
+  // =========================
+  // EDITAR
+  // =========================
+  editar(p: any) {
+    this.nuevo = { ...p }; // Clon
+  }
+
+  actualizar() {
+    if (!this.nuevo.id) {
+      alert('No hay producto seleccionado para actualizar');
+      return;
+    }
+
+    this.nuevo.disponibilidad = this.nuevo.disponibilidad ? 1 : 0;
+
+    this.ps.update(this.nuevo).then(() => {
+      this.nuevo = this.resetProducto();
+      this.cargarProductos();
+    });
+  }
+
+  // =========================
+  // DISPONIBILIDAD
+  // =========================
+  cambiarDisponibilidad(p: any) {
+    const nuevo = p.disponibilidad === 1 ? 0 : 1;
+
+    this.ps.toggleDisponibilidad(p.id, nuevo === 1).then(() => {
+      p.disponibilidad = nuevo;
+    });
+  }
+
+  // =========================
+  // ELIMINAR
+  // =========================
+  eliminar(id: number) {
+    this.ps.delete(id).then(() => this.cargarProductos());
+  }
+
+  // =========================
+  // FILTRO + CATEGORÍA
+  // =========================
+  filtrar() {
+    const texto = this.buscar.toLowerCase().trim();
+
+    this.filtrados = this.productos.filter(p => {
+      const coincideTexto =
+        p.articulo.toLowerCase().includes(texto) ||
+        String(p.id).includes(texto);
+
+      const coincideCategoria =
+        !this.categoriaSeleccionada ||
+        p.categoria === this.categoriaSeleccionada;
+
+      return coincideTexto && coincideCategoria;
+    });
+
+    this.pagina = 1;
+    this.actualizarPaginacion();
+  }
+
+  // =========================
+  // PAGINACIÓN
+  // =========================
+  actualizarPaginacion() {
+    this.totalPaginas = Math.ceil(this.filtrados.length / this.porPagina);
+
+    const inicio = (this.pagina - 1) * this.porPagina;
+    const fin = inicio + this.porPagina;
+
+    this.paginaActualProductos = this.filtrados.slice(inicio, fin);
+  }
+
+  paginaAnterior() {
+    if (this.pagina > 1) {
+      this.pagina--;
+      this.actualizarPaginacion();
+    }
+  }
+
+  paginaSiguiente() {
+    if (this.pagina < this.totalPaginas) {
+      this.pagina++;
+      this.actualizarPaginacion();
+    }
+  }
+
+  // =========================
+  // HOJAS (COSMÉTICO)
+  // =========================
+  generarHojas() {
+    this.hojas = Array.from({ length: 20 }).map(() => ({
+      left: Math.random() * 100,
+      size: 20 + Math.random() * 40,
+      duracion: 6 + Math.random() * 6,
+      retraso: Math.random() * 5,
+      offsetY: Math.random() * 100 - 50,
+      opacidad: 0.15 + Math.random() * 0.35
+    }));
+  }
+
+  // =========================
+  // GANANCIA
+  // =========================
+  ganancia(p: any) {
+    return p.venta - p.compra;
+  }
+}
